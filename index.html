@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Friday Night Funkin' - Canvas Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.youtube.com/iframe_api"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&display=swap');
+
+        :root {
+            --left-color: #c24b99;
+            --down-color: #00ffff;
+            --up-color: #12fa05;
+            --right-color: #f9393f;
+            --bg-dark: #111;
+            --p-hair: #00bfff;
+            --p-shirt: #ffffff;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: white;
+            font-family: 'Fredoka One', cursive;
+            overflow: hidden;
+            user-select: none;
+            margin: 0;
+        }
+
+        /* Game Container */
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: radial-gradient(circle at center, #333 0%, #000 100%);
+            overflow: hidden;
+            transition: transform 0.1s cubic-bezier(0.1, 0.7, 1.0, 0.1);
+        }
+
+        /* YouTube Layer */
+        #yt-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1; opacity: 0.4; pointer-events: none;
+            display: none; /* Hidden by default */
+        }
+
+        /* Stage */
+        .stage {
+            position: absolute; bottom: 10%; left: 0;
+            width: 100%; height: 60%;
+            display: flex; justify-content: space-around; align-items: flex-end;
+            z-index: 10; pointer-events: none;
+        }
+
+        /* Characters */
+        .character {
+            width: 200px; height: 250px;
+            position: relative; transition: transform 0.1s;
+        }
+        .char-body {
+            width: 100%; height: 100%;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: flex-end;
+            position: relative;
+        }
+        .head {
+            width: 80px; height: 80px;
+            border-radius: 50%; border: 4px solid black;
+            z-index: 2; position: relative;
+        }
+        .torso {
+            width: 70px; height: 90px;
+            border: 4px solid black; border-radius: 10px;
+            margin-top: -10px; z-index: 1; position: relative;
+            background-size: cover; background-position: center;
+        }
+        .legs { display: flex; gap: 10px; }
+        .leg {
+            width: 25px; height: 60px;
+            background: #333; border: 3px solid black; border-radius: 10px;
+        }
+        .hand {
+            width: 30px; height: 30px;
+            background: inherit; border-radius: 50%;
+            border: 3px solid black; position: absolute;
+            top: 40px; z-index: 5;
+        }
+        .mic {
+            width: 18px; height: 50px;
+            background: #555; border: 2px solid black;
+            position: absolute; bottom: 15px; left: 50%;
+            transform: translateX(-50%) rotate(10deg); border-radius: 5px;
+        }
+        .mic-head {
+            width: 35px; height: 35px;
+            background: #222; border: 2px solid #888;
+            border-radius: 50%; position: absolute; top: -25px;
+            left: 50%; transform: translateX(-50%);
+            background-image: radial-gradient(#444 15%, transparent 16%);
+            background-size: 4px 4px;
+        }
+
+        /* Enemy Styling */
+        #enemy .head { background: #a58cc7; }
+        #enemy .torso { background: #564663; }
+        #enemy .hand { background: #a58cc7; right: -15px; }
+        
+        /* Chess King Variant */
+        .chess-king #enemy .head { background: #f0f0f0; border-radius: 10px 10px 40px 40px; }
+        .chess-king #enemy .torso { background: #222; border-color: #f0f0f0; }
+        .chess-king #enemy .leg { background: #f0f0f0; }
+        .chess-king #enemy .hand { background: #f0f0f0; }
+        .chess-cross {
+            width: 20px; height: 40px;
+            background: gold; border: 3px solid black;
+            position: absolute; top: -30px; left: 50%; transform: translateX(-50%);
+            z-index: 1;
+        }
+        .chess-cross::after {
+            content:''; position:absolute; top: 10px; left: -10px;
+            width: 34px; height: 10px; background: gold; border: 3px solid black;
+        }
+
+        /* Accessories */
+        .accessory-container {
+            position: absolute; top: -40px; left: 50%;
+            transform: translateX(-50%); width: 100px; height: 60px;
+            display: flex; justify-content: center; align-items: flex-end;
+            z-index: 10; pointer-events: none;
+        }
+        .acc-horns {
+            width: 80px; height: 40px; position: relative;
+        }
+        .acc-horns::before, .acc-horns::after {
+            content: ''; position: absolute; bottom: 0;
+            width: 20px; height: 40px; background: #ff4444;
+            border: 3px solid black; border-radius: 5px 5px 0 0;
+        }
+        .acc-horns::before { left: 0; transform: rotate(-20deg); }
+        .acc-horns::after { right: 0; transform: rotate(20deg); }
+        .acc-fedora { width: 100px; height: 50px; position: relative; }
+        .acc-fedora::after { content: ''; position: absolute; bottom: 0; left: -10px; width: 120px; height: 15px; background: #222; border: 3px solid black; border-radius: 10px; }
+        .acc-fedora::before { content: ''; position: absolute; bottom: 10px; left: 15px; width: 70px; height: 40px; background: #333; border: 3px solid black; border-radius: 10px 10px 0 0; }
+        .acc-crown { width: 80px; height: 50px; background: gold; border: 3px solid black; border-bottom: none; clip-path: polygon(0% 100%, 0% 0%, 25% 40%, 50% 0%, 75% 40%, 100% 0%, 100% 100%); }
+        .acc-shades { width: 70px; height: 20px; background: black; position: absolute; top: 70px; border-radius: 5px; border: 2px solid white; }
+
+        /* Player Styling */
+        #player .head { background: var(--p-hair); } 
+        #player .torso { background: var(--p-shirt); }
+        #player .hand { background: #ffccaa; left: -15px; } 
+        .headphone-band { width: 90px; height: 40px; border: 6px solid #111; border-bottom: none; border-radius: 50px 50px 0 0; position: absolute; top: -10px; left: -5px; z-index: 3; }
+        .headphone-cup { width: 25px; height: 35px; background: #333; border: 3px solid black; position: absolute; top: 25px; z-index: 3; }
+        .cup-left { left: -12px; } .cup-right { right: -12px; }
+        .shirt-print { width: 30px; height: 30px; background: red; border-radius: 50%; position: absolute; top: 25px; left: 20px; opacity: 0.8; border: 2px solid black; }
+        
+        /* Custom Hat */
+        .custom-hat-img {
+            position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%);
+            max-width: 150px; max-height: 120px; z-index: 10; pointer-events: none;
+        }
+
+        /* Animation Classes */
+        #enemy.sing-left { transform: translateX(-30px); }
+        #enemy.sing-down { transform: translateY(30px); }
+        #enemy.sing-up { transform: translateY(-30px); }
+        #enemy.sing-right { transform: translateX(30px); }
+        #player.sing-left { transform: translateX(-30px) skewX(5deg); }
+        #player.sing-down { transform: translateY(30px) scaleY(0.9); }
+        #player.sing-up { transform: translateY(-30px) scaleY(1.1); }
+        #player.sing-right { transform: translateX(30px) skewX(-5deg); }
+        #player.dead { filter: grayscale(100%); transform: rotate(90deg) translateY(100px); transition: transform 1s ease-in; }
+
+        /* HUD */
+        #hud { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+        .health-bar-container { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); width: 600px; height: 20px; background: #000; border: 4px solid white; border-radius: 10px; overflow: hidden; }
+        #health-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #ff0000 50%, #66ff33 50%); transition: background 0.1s linear; }
+        .health-icon { position: absolute; bottom: 25px; width: 50px; height: 50px; background: gray; border: 3px solid black; border-radius: 50%; transition: left 0.1s linear; }
+        #icon-p1 { background: var(--p-hair); z-index: 2; }
+        #icon-p2 { background: #a58cc7; z-index: 1; }
+        #score-text { position: absolute; bottom: 60px; width: 100%; text-align: center; font-size: 20px; text-shadow: 2px 2px 0 #000; }
+        #week-text { position: absolute; top: 10px; right: 20px; font-size: 24px; text-shadow: 2px 2px 0 #000; }
+        #pause-btn { position: absolute; top: 10px; left: 20px; pointer-events: auto; z-index: 60; background: #333; border: 2px solid white; color: white; padding: 5px 15px; border-radius: 5px; cursor: pointer; font-family: inherit; }
+
+        /* Notes & Arrows */
+        .strum-line { position: absolute; top: 50px; display: flex; gap: 15px; z-index: 40; width: 350px; justify-content: center; }
+        #enemy-strums { left: 5%; opacity: 0.8; }
+        #player-strums { right: 2%; }
+        .arrow-static { width: 70px; height: 70px; background: rgba(0,0,0,0.3); border: 4px solid white; border-radius: 10px; display: flex; align-items: center; justify-content: center; z-index: 42; }
+        .arrow-static::after { content: ''; width: 0; height: 0; border-left: 15px solid transparent; border-right: 15px solid transparent; }
+        .left .arrow-static { border-color: var(--left-color); }
+        .left .arrow-static::after { border-bottom: 25px solid white; transform: rotate(-90deg); }
+        .down .arrow-static { border-color: var(--down-color); }
+        .down .arrow-static::after { border-top: 25px solid white; }
+        .up .arrow-static { border-color: var(--up-color); }
+        .up .arrow-static::after { border-bottom: 25px solid white; }
+        .right .arrow-static { border-color: var(--right-color); }
+        .right .arrow-static::after { border-bottom: 25px solid white; transform: rotate(90deg); }
+        .arrow-static.pressed { filter: brightness(1.5); transform: scale(0.95); background: rgba(255,255,255,0.2); }
+        .arrow-static.confirm { animation: lightUp 0.1s linear; }
+        @keyframes lightUp { 0% { transform: scale(1); filter: brightness(1); } 50% { transform: scale(1.1); filter: brightness(2); } 100% { transform: scale(1); filter: brightness(1); } }
+        
+        .note { position: absolute; width: 70px; height: 70px; border-radius: 10px; z-index: 45; display: flex; justify-content: center; align-items: center; }
+        .note::after { content: ''; width: 0; height: 0; border-left: 15px solid transparent; border-right: 15px solid transparent; }
+        .note-left { background: var(--left-color); border: 3px solid white; }
+        .note-left::after { border-bottom: 25px solid white; transform: rotate(-90deg); }
+        .note-down { background: var(--down-color); border: 3px solid white; }
+        .note-down::after { border-top: 25px solid white; }
+        .note-up { background: var(--up-color); border: 3px solid white; }
+        .note-up::after { border-bottom: 25px solid white; }
+        .note-right { background: var(--right-color); border: 3px solid white; }
+        .note-right::after { border-bottom: 25px solid white; transform: rotate(90deg); }
+        
+        .note-tail { position: absolute; top: 35px; left: 50%; transform: translateX(-50%); width: 25px; background: rgba(255,255,255,0.7); z-index: 44; border-radius: 0 0 10px 10px; opacity: 0.8; }
+        .note-left .note-tail { background: var(--left-color); }
+        .note-down .note-tail { background: var(--down-color); }
+        .note-up .note-tail { background: var(--up-color); }
+        .note-right .note-tail { background: var(--right-color); }
+
+        /* Overlays & Menus */
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; }
+        .btn { background: #f9393f; color: white; font-size: 1.5rem; padding: 0.8rem 2rem; border: none; border-radius: 50px; cursor: pointer; font-family: 'Fredoka One', cursive; transition: transform 0.2s, background 0.2s; margin: 10px; }
+        .btn:hover { transform: scale(1.1); background: #ff5e63; }
+        .btn-secondary { background: #444; font-size: 1.2rem; }
+        .customizer { display: flex; gap: 20px; margin-bottom: 20px; background: #222; padding: 20px; border-radius: 15px; }
+        .color-opt { display: flex; flex-direction: column; align-items: center; }
+        .hidden { display: none !important; }
+        
+        /* Inputs & Locker */
+        #custom-file-area, #youtube-url-area { background: #333; padding: 20px; border-radius: 10px; margin-bottom: 20px; text-align: center; border: 2px dashed #666; max-width: 80%; }
+        #youtube-url-area { border-color: red; }
+        .input-text { color: black; padding: 5px; border-radius: 5px; width: 70%; margin-top: 5px; }
+        .locker-section { margin-bottom: 20px; text-align: center; border: 1px solid #555; padding: 15px; border-radius: 10px; width: 80%; background: #222; }
+        .locker-section h3 { margin-bottom: 10px; color: #00ffff; }
+        .locker-input { margin: 5px; padding: 8px; border-radius: 5px; border: 1px solid #444; background: #333; color: white; width: 60%; }
+        
+        .rating-popup { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); font-size: 60px; font-weight: bold; text-shadow: 4px 4px 0 #000; opacity: 0; animation: popup-fade 0.5s ease-out; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- YouTube Background Layer -->
+        <div id="yt-layer">
+            <div id="yt-player-placeholder"></div>
+        </div>
+
+        <!-- Speaker Props -->
+        <div class="speakers" style="position:absolute; top:30%; left:50%; transform:translateX(-50%); display:flex; gap:100px; opacity:0.6;">
+            <div class="speaker-box" style="width:120px; height:180px; background:#444; border:5px solid #222; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:space-around;">
+                <div class="speaker-cone" style="width:50px; height:50px; background:#222; border-radius:50%;"></div>
+                <div class="speaker-cone" style="width:80px; height:80px; background:#222; border-radius:50%;"></div>
+            </div>
+            <div class="speaker-box" style="width:120px; height:180px; background:#444; border:5px solid #222; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:space-around;">
+                <div class="speaker-cone" style="width:50px; height:50px; background:#222; border-radius:50%;"></div>
+                <div class="speaker-cone" style="width:80px; height:80px; background:#222; border-radius:50%;"></div>
+            </div>
+        </div>
+
+        <!-- Stage Characters -->
+        <div class="stage">
+            <!-- ENEMY -->
+            <div id="enemy" class="character">
+                <div class="char-body">
+                    <div id="enemy-acc-container" class="accessory-container"></div>
+                    <div id="chess-cross-container"></div>
+                    <div class="head"></div>
+                    <div class="torso">
+                        <div class="hand">
+                            <div class="mic"><div class="mic-head"></div></div>
+                        </div>
+                    </div>
+                    <div class="legs"><div class="leg"></div><div class="leg"></div></div>
+                </div>
+            </div>
+            
+            <!-- PLAYER -->
+            <div id="player" class="character">
+                <div class="char-body">
+                    <div class="head">
+                        <div class="headphone-band"></div>
+                        <div class="headphone-cup cup-left"></div>
+                        <div class="headphone-cup cup-right"></div>
+                    </div>
+                    <div class="torso">
+                        <div class="shirt-print"><div class="shirt-symbol"></div></div>
+                        <div class="hand">
+                            <div class="mic"><div class="mic-head"></div></div>
+                        </div>
+                    </div>
+                    <div class="legs"><div class="leg"></div><div class="leg"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Strum Lines -->
+        <div id="enemy-strums" class="strum-line">
+            <div class="left"><div class="arrow-static"></div></div>
+            <div class="down"><div class="arrow-static"></div></div>
+            <div class="up"><div class="arrow-static"></div></div>
+            <div class="right"><div class="arrow-static"></div></div>
+        </div>
+
+        <div id="player-strums" class="strum-line">
+            <div class="left"><div class="arrow-static" id="target-0"></div></div>
+            <div class="down"><div class="arrow-static" id="target-1"></div></div>
+            <div class="up"><div class="arrow-static" id="target-2"></div></div>
+            <div class="right"><div class="arrow-static" id="target-3"></div></div>
+        </div>
+
+        <!-- Note Layer -->
+        <div id="note-layer" style="position: absolute; top:0; left:0; width:100%; height:100%; z-index: 41; pointer-events: none;"></div>
+
+        <!-- HUD -->
+        <div id="hud">
+            <div id="week-text">WEEK 1</div>
+            <button id="pause-btn" onclick="togglePause()">II</button>
+            <div class="health-bar-container">
+                <div id="health-bar"></div>
+                <div id="icon-p2" class="health-icon" style="left: calc(50% - 40px);"></div>
+                <div id="icon-p1" class="health-icon" style="left: calc(50% - 10px);"></div>
+            </div>
+            <div id="score-text">Score: 0 | Misses: 0</div>
+            <div id="feedback-zone"></div>
+        </div>
+
+        <!-- MAIN MENU -->
+        <div id="main-menu" class="overlay">
+            <h1 class="text-6xl mb-4 text-white drop-shadow-lg" style="color: #00ffff; -webkit-text-stroke: 2px black;">FNF CANVAS</h1>
+            
+            <div class="customizer">
+                <div class="color-opt">
+                    <span>Hair</span>
+                    <input type="color" value="#00bfff" onchange="updateColor('hair', this.value)">
+                </div>
+                <div class="color-opt">
+                    <span>Shirt</span>
+                    <input type="color" value="#ffffff" onchange="updateColor('shirt', this.value)">
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <span class="text-xl mr-2">Difficulty:</span>
+                <select id="diff-select" class="p-2 rounded text-black font-sans">
+                    <option value="easy">Easy (No Holds)</option>
+                    <option value="normal" selected>Normal</option>
+                    <option value="hard">Hard (Fast + Holds)</option>
+                </select>
+            </div>
+
+            <div class="mb-4">
+                <span class="text-xl mr-2">Week:</span>
+                <select id="week-select" class="p-2 rounded text-black font-sans" onchange="checkCustomWeek()">
+                    <option value="1">Week 1: Dad Battle</option>
+                    <option value="2">Week 2: Spooky Fast</option>
+                    <option value="3">Week 3: Neon Pico</option>
+                    <option value="4">Final Week: The King</option>
+                    <option value="custom">Custom: File Upload</option>
+                    <option value="youtube">Custom: YouTube URL/Embed</option>
+                </select>
+            </div>
+
+            <!-- Custom File Input -->
+            <div id="custom-file-area" class="hidden">
+                <p>Select Audio File (mp3, wav, mp4)</p>
+                <input type="file" id="audio-file-input" accept="audio/*,video/*">
+                <p id="file-status" class="text-sm mt-2 text-yellow-400"></p>
+            </div>
+
+            <!-- YouTube URL Input -->
+            <div id="youtube-url-area" class="hidden">
+                <p>Paste YouTube URL OR Embed Code</p>
+                <input type="text" id="yt-url-input" class="input-text" placeholder='https://youtu.be/... OR <iframe src="...">'>
+                <div class="mt-2">
+                    <p class="text-sm text-gray-400">Set Song BPM (Important for sync!)</p>
+                    <input type="number" id="yt-bpm-input" value="120" class="input-text" style="width: 80px;">
+                </div>
+            </div>
+
+            <button class="btn" onclick="initGameSession()">START BATTLE</button>
+            <button class="btn btn-secondary" onclick="openLocker()">LOCKER / CUSTOMIZE</button>
+        </div>
+        
+        <!-- LOCKER MENU -->
+        <div id="locker-screen" class="overlay hidden">
+            <h1 class="text-5xl mb-6 text-white" style="text-shadow: 2px 2px 0 #000;">THE LOCKER</h1>
+            
+            <div class="locker-section">
+                <h3>CUSTOM SHIRT (Image/GIF)</h3>
+                <p class="text-sm text-gray-400 mb-2">Upload file OR Paste URL</p>
+                <input type="file" accept="image/*" onchange="handleShirtUpload(this)" class="text-sm text-gray-300">
+                <br>
+                <input type="text" placeholder="https://example.com/cool-shirt.gif" onchange="handleShirtURL(this.value)" class="locker-input">
+                <br>
+                <button class="text-xs bg-red-600 px-2 py-1 rounded mt-2" onclick="resetShirt()">Reset Shirt</button>
+            </div>
+
+            <div class="locker-section">
+                <h3>CUSTOM HAT (Image/GIF)</h3>
+                <p class="text-sm text-gray-400 mb-2">Upload file OR Paste URL</p>
+                <input type="file" accept="image/*" onchange="handleHatUpload(this)" class="text-sm text-gray-300">
+                <br>
+                <input type="text" placeholder="https://example.com/cool-hat.png" onchange="handleHatURL(this.value)" class="locker-input">
+                <div class="mt-2">
+                    <label class="text-sm text-gray-300"><input type="checkbox" onchange="toggleHeadphones(this.checked)" checked> Show Default Headphones</label>
+                </div>
+                <button class="text-xs bg-red-600 px-2 py-1 rounded mt-2" onclick="resetHat()">Reset Hat</button>
+            </div>
+
+            <button class="btn" onclick="closeLocker()">BACK TO MENU</button>
+        </div>
+        
+        <!-- PAUSE MENU -->
+        <div id="pause-menu" class="overlay hidden">
+            <h1 class="text-5xl mb-4">PAUSED</h1>
+            <button class="btn" onclick="togglePause()">RESUME</button>
+            <button class="btn btn-secondary" onclick="quitToMenu()">QUIT TO MENU</button>
+        </div>
+
+        <!-- GAME OVER SCREEN -->
+        <div id="game-over-screen" class="overlay hidden">
+            <h1 class="text-6xl text-red-600 mb-4" style="text-shadow: 2px 2px 0 #000;">GAME OVER</h1>
+            <p class="text-xl mb-4">Don't give up!</p>
+            <button class="btn" onclick="retryWeek()">RETRY</button>
+            <button class="btn btn-secondary" onclick="showMainMenu()">MENU</button>
+        </div>
+
+        <!-- WIN SCREEN -->
+        <div id="win-screen" class="overlay hidden">
+            <h1 class="text-6xl text-green-500 mb-4" style="text-shadow: 2px 2px 0 #000;">WEEK CLEARED!</h1>
+            <div id="final-score" class="text-2xl mb-6"></div>
+            <button id="next-week-btn" class="btn" onclick="nextWeek()">NEXT WEEK</button>
+            <button class="btn btn-secondary" onclick="showMainMenu()">MENU</button>
+        </div>
+
+    </div>
+
+<script>
+    /**
+     * GAME ENGINE
+     */
+    let audioCtx;
+    let bpm = 120;
+    let currentWeek = 1; 
+    let difficulty = 'normal'; 
+    
+    // Core timing
+    let lookahead = 25.0; 
+    let scheduleAheadTime = 0.1;
+    let nextNoteTime = 0.0;
+    let isPlaying = false;
+    let isPaused = false;
+    let songStart = 0;
+    let beatCount = 0;
+    let pauseOffset = 0;
+    let pauseStartTime = 0;
+
+    // Custom Audio vars
+    let customBuffer = null;
+    let customSource = null;
+    
+    // YouTube vars
+    let ytPlayer = null;
+    let isYTReady = false;
+    let ytVideoId = '';
+
+    // Logic Vars
+    let SCROLL_SPEED = 450; 
+    const HIT_Y = 50; 
+    
+    // State
+    let health = 50; 
+    let score = 0;
+    let misses = 0;
+    let combo = 0;
+    let notesInPlay = []; 
+    let levelData = [];
+    let keysPressed = [false, false, false, false];
+    
+    // Patterns
+    const patterns = {
+        1: [1, 0, 2, 0, 1, 1, 2, 0], 
+        2: [1, 3, 2, 3, 1, 3, 2, 4], 
+        3: [1, 1, 2, 0, 1, 3, 2, 1], 
+        4: [1, 4, 2, 3, 1, 3, 2, 4, 1, 4, 3, 4, 1, 2, 1, 4] 
+    };
+
+    // Refs
+    const noteLayer = document.getElementById('note-layer');
+    const healthBar = document.getElementById('health-bar');
+    const scoreText = document.getElementById('score-text');
+    const feedbackZone = document.getElementById('feedback-zone');
+    const playerChar = document.getElementById('player');
+    const enemyChar = document.getElementById('enemy');
+    const gameContainer = document.getElementById('game-container');
+    const speakers = document.querySelectorAll('.speaker-cone');
+    const laneEls = [
+        document.getElementById('target-0'), document.getElementById('target-1'),
+        document.getElementById('target-2'), document.getElementById('target-3')
+    ];
+
+    const keyMap = { 'ArrowLeft': 0, 'a': 0, 'ArrowDown': 1, 's': 1, 'ArrowUp': 2, 'w': 2, 'ArrowRight': 3, 'd': 3 };
+
+    // --- MENUS ---
+
+    function checkCustomWeek() {
+        const sel = document.getElementById('week-select').value;
+        const fileArea = document.getElementById('custom-file-area');
+        const ytArea = document.getElementById('youtube-url-area');
+        
+        fileArea.classList.add('hidden');
+        ytArea.classList.add('hidden');
+
+        if (sel === 'custom') fileArea.classList.remove('hidden');
+        if (sel === 'youtube') ytArea.classList.remove('hidden');
+    }
+
+    function updateColor(part, color) {
+        const root = document.documentElement;
+        if(part === 'hair') root.style.setProperty('--p-hair', color);
+        if(part === 'shirt') root.style.setProperty('--p-shirt', color);
+    }
+
+    // --- LOCKER FUNCTIONS ---
+    function openLocker() {
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('locker-screen').classList.remove('hidden');
+    }
+
+    function closeLocker() {
+        document.getElementById('locker-screen').classList.add('hidden');
+        document.getElementById('main-menu').classList.remove('hidden');
+    }
+
+    function handleShirtUpload(input) {
+        const file = input.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) { applyShirt(e.target.result); };
+            reader.readAsDataURL(file);
+        }
+    }
+
+    function handleShirtURL(url) {
+        if(url) applyShirt(url);
+    }
+
+    function applyShirt(src) {
+        const torso = document.querySelector('#player .torso');
+        if(torso) {
+            torso.style.backgroundImage = `url('${src}')`;
+            // Hide default print
+            const print = torso.querySelector('.shirt-print');
+            if(print) print.style.display = 'none';
+        }
+    }
+
+    function resetShirt() {
+        const torso = document.querySelector('#player .torso');
+        if(torso) {
+            torso.style.backgroundImage = '';
+            const print = torso.querySelector('.shirt-print');
+            if(print) print.style.display = 'block';
+        }
+    }
+
+    function handleHatUpload(input) {
+        const file = input.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) { applyHat(e.target.result); };
+            reader.readAsDataURL(file);
+        }
+    }
+
+    function handleHatURL(url) {
+        if(url) applyHat(url);
+    }
+
+    function applyHat(src) {
+        const head = document.querySelector('#player .head');
+        if(!head) return;
+        // Remove existing custom hat
+        const existing = head.querySelector('.custom-hat-img');
+        if(existing) existing.remove();
+
+        const img = document.createElement('img');
+        img.src = src;
+        img.className = 'custom-hat-img';
+        head.appendChild(img);
+    }
+
+    function resetHat() {
+        const head = document.querySelector('#player .head');
+        if(head) {
+            const existing = head.querySelector('.custom-hat-img');
+            if(existing) existing.remove();
+        }
+    }
+
+    function toggleHeadphones(show) {
+        const bands = document.querySelectorAll('.headphone-band, .headphone-cup');
+        bands.forEach(el => el.style.display = show ? 'block' : 'none');
+    }
+
+    function randomizeEnemy(week) {
+        const accContainer = document.getElementById('enemy-acc-container');
+        const crossContainer = document.getElementById('chess-cross-container');
+        const body = document.body;
+        
+        accContainer.innerHTML = '';
+        crossContainer.innerHTML = '';
+        body.classList.remove('chess-king');
+        document.getElementById('icon-p2').style.background = '#a58cc7';
+
+        if (week === 4) {
+            body.classList.add('chess-king');
+            document.getElementById('icon-p2').style.background = '#f0f0f0';
+            const cross = document.createElement('div');
+            cross.className = 'chess-cross';
+            crossContainer.appendChild(cross);
+            return;
+        }
+
+        const accessories = ['horns', 'fedora', 'crown', 'shades', 'none'];
+        const choice = accessories[Math.floor(Math.random() * accessories.length)];
+
+        if (choice === 'horns') accContainer.innerHTML = '<div class="acc-horns"></div>';
+        else if (choice === 'fedora') accContainer.innerHTML = '<div class="acc-fedora"></div>';
+        else if (choice === 'crown') accContainer.innerHTML = '<div class="acc-crown"></div>';
+        else if (choice === 'shades') accContainer.innerHTML = '<div class="acc-shades"></div>';
+    }
+
+    // --- FILE INPUT ---
+    document.getElementById('audio-file-input').addEventListener('change', function(e) {
+        if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const file = e.target.files[0];
+        if(!file) return;
+        const reader = new FileReader();
+        document.getElementById('file-status').innerText = "Loading audio...";
+        reader.onload = function(ev) {
+            document.getElementById('file-status').innerText = "Decoding...";
+            audioCtx.decodeAudioData(ev.target.result, function(buffer) {
+                customBuffer = buffer;
+                document.getElementById('file-status').innerText = "Ready to Battle!";
+                document.getElementById('file-status').style.color = "#00ff00";
+            }, (e) => console.error(e));
+        };
+        reader.readAsArrayBuffer(file);
+    });
+
+    // --- YOUTUBE LOGIC ---
+    function onYouTubeIframeAPIReady() {
+        isYTReady = true;
+    }
+    
+    function extractVideoID(input) {
+        // If user pasted full iframe code, extract the src first
+        if (input.includes('<iframe')) {
+            const srcMatch = input.match(/src=["'](.*?)["']/);
+            if (srcMatch && srcMatch[1]) {
+                input = srcMatch[1];
+            }
+        }
+        
+        // Standard regex to find ID from various YouTube URL formats
+        const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+        const match = input.match(regExp);
+        return (match && match[2].length === 11) ? match[2] : null;
+    }
+
+    function onPlayerError(event) {
+        let errorMsg = "YouTube Error: ";
+        if (event.data === 150 || event.data === 101 || event.data === 153) {
+            errorMsg = "This video does not allow playback in games (Copyright/Embed Restriction). Try a different video (e.g., a Lyric Video).";
+        } else if (event.data === 2) {
+            errorMsg = "Invalid Video ID.";
+        } else if (event.data === 5) {
+            errorMsg = "HTML5 Player Error.";
+        } else if (event.data === 100) {
+            errorMsg = "Video not found or private.";
+        } else {
+            errorMsg += "Code " + event.data;
+        }
+        
+        alert(errorMsg);
+        quitToMenu();
+    }
+
+    // --- GAME CONTROL ---
+    function initGameSession() {
+        const weekVal = document.getElementById('week-select').value;
+        difficulty = document.getElementById('diff-select').value;
+        
+        if (weekVal === 'custom') {
+            if (!customBuffer) { alert("Please upload a song first!"); return; }
+            currentWeek = 'custom';
+        } else if (weekVal === 'youtube') {
+            const url = document.getElementById('yt-url-input').value;
+            ytVideoId = extractVideoID(url);
+            if (!ytVideoId) { alert("Invalid YouTube URL or Embed code!"); return; }
+            bpm = parseInt(document.getElementById('yt-bpm-input').value) || 120;
+            currentWeek = 'youtube';
+        } else {
+            currentWeek = parseInt(weekVal);
+        }
+        startGame();
+    }
+
+    function startGame() {
+        document.getElementById('main-menu').classList.add('hidden');
+        let title = `WEEK ${currentWeek}`;
+        if(currentWeek === 'custom') title = "CUSTOM FILE";
+        if(currentWeek === 'youtube') title = "YOUTUBE BATTLE";
+        if(currentWeek === 4) title = "FINAL WEEK";
+        document.getElementById('week-text').innerText = title;
+        
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        audioCtx.resume();
+        randomizeEnemy((currentWeek === 'custom' || currentWeek === 'youtube') ? 1 : currentWeek);
+
+        health = 50; score = 0; misses = 0; combo = 0; beatCount = 0;
+        pauseOffset = 0; keysPressed = [false,false,false,false];
+        updateHUD();
+        
+        notesInPlay = [];
+        noteLayer.innerHTML = '';
+        
+        if (currentWeek === 'custom') {
+            document.getElementById('yt-layer').style.display = 'none';
+            generateCustomChart(customBuffer);
+            customSource = audioCtx.createBufferSource();
+            customSource.buffer = customBuffer;
+            customSource.connect(audioCtx.destination);
+            isPlaying = true; isPaused = false;
+            songStart = audioCtx.currentTime + 0.1;
+            customSource.start(songStart);
+            SCROLL_SPEED = difficulty === 'hard' ? 550 : (difficulty === 'easy' ? 350 : 450);
+            requestAnimationFrame(update);
+        } 
+        else if (currentWeek === 'youtube') {
+            document.getElementById('yt-layer').style.display = 'block';
+            if (!ytPlayer) {
+                ytPlayer = new YT.Player('yt-player-placeholder', {
+                    height: '100%',
+                    width: '100%',
+                    videoId: ytVideoId,
+                    playerVars: { 
+                        'autoplay': 1, 
+                        'controls': 0,
+                        'origin': window.location.origin
+                    },
+                    events: {
+                        'onReady': onPlayerReady,
+                        'onStateChange': onPlayerStateChange,
+                        'onError': onPlayerError
+                    }
+                });
+            } else {
+                ytPlayer.loadVideoById(ytVideoId);
+                // Force update loop if re-using player
+                isPlaying = true; isPaused = false;
+                generateProceduralLevel(bpm, 180);
+                requestAnimationFrame(update);
+            }
+        }
+        else {
+            document.getElementById('yt-layer').style.display = 'none';
+            generateLevel(currentWeek, difficulty);
+            isPlaying = true; isPaused = false;
+            songStart = audioCtx.currentTime + 0.5; 
+            nextNoteTime = songStart;
+            scheduleBeat();
+            requestAnimationFrame(update);
+        }
+    }
+
+    function onPlayerReady(event) {
+        event.target.playVideo();
+        isPlaying = true; isPaused = false;
+        generateProceduralLevel(bpm, 180);
+        requestAnimationFrame(update);
+    }
+    
+    function onPlayerStateChange(event) {
+        if (event.data == YT.PlayerState.ENDED) {
+            handleWin();
+        }
+    }
+
+    function togglePause() {
+        if (!isPlaying) return;
+        const pauseMenu = document.getElementById('pause-menu');
+        if (isPaused) {
+            isPaused = false;
+            pauseMenu.classList.add('hidden');
+            if (currentWeek === 'youtube' && ytPlayer) ytPlayer.playVideo();
+            else if(audioCtx) audioCtx.resume();
+            pauseOffset += (Date.now() - pauseStartTime) / 1000;
+            requestAnimationFrame(update);
+            if (currentWeek !== 'custom' && currentWeek !== 'youtube') scheduleBeat();
+        } else {
+            isPaused = true;
+            pauseMenu.classList.remove('hidden');
+            if (currentWeek === 'youtube' && ytPlayer) ytPlayer.pauseVideo();
+            else if(audioCtx) audioCtx.suspend();
+            pauseStartTime = Date.now();
+        }
+    }
+
+    function quitToMenu() {
+        isPaused = false; isPlaying = false;
+        if(customSource) { try{customSource.stop();}catch(e){} }
+        if(ytPlayer) { try{ytPlayer.stopVideo(); document.getElementById('yt-layer').style.display='none';}catch(e){} }
+        document.getElementById('pause-menu').classList.add('hidden');
+        showMainMenu();
+    }
+
+    function showMainMenu() {
+        isPlaying = false;
+        document.getElementById('game-over-screen').classList.add('hidden');
+        document.getElementById('win-screen').classList.add('hidden');
+        document.getElementById('main-menu').classList.remove('hidden');
+        playerChar.classList.remove('dead');
+        playerChar.style.transform = 'none';
+        health = 50;
+        updateHUD();
+    }
+
+    function retryWeek() {
+        document.getElementById('game-over-screen').classList.add('hidden');
+        playerChar.classList.remove('dead');
+        playerChar.style.transform = 'none';
+        startGame();
+    }
+
+    function nextWeek() {
+        if(currentWeek === 'custom' || currentWeek === 'youtube') { showMainMenu(); return; }
+        currentWeek++;
+        if(currentWeek > 4) currentWeek = 4;
+        document.getElementById('win-screen').classList.add('hidden');
+        startGame();
+    }
+
+    // --- CHART GENERATION ---
+    function generateCustomChart(buffer) {
+        levelData = [];
+        const data = buffer.getChannelData(0);
+        const sampleRate = buffer.sampleRate;
+        const step = Math.floor(sampleRate / 20); 
+        let lastNoteTime = 0;
+        const minNoteGap = difficulty === 'hard' ? 0.15 : (difficulty === 'easy' ? 0.4 : 0.25);
+        let energies = [];
+        const windowSize = 50;
+        
+        for (let i = 0; i < data.length - step; i += step) {
+            let sum = 0;
+            for (let j = 0; j < step; j++) sum += data[i + j] * data[i + j];
+            const rms = Math.sqrt(sum / step);
+            energies.push(rms);
+            if (energies.length > windowSize) energies.shift();
+            const localAvg = energies.reduce((a,b)=>a+b, 0) / energies.length;
+            const currentTime = i / sampleRate;
+
+            if (rms > 0.05 && rms > localAvg * 1.3 && (currentTime - lastNoteTime > minNoteGap)) {
+                const lane = Math.floor(Math.random() * 4);
+                const type = Math.random() > 0.7 ? 'enemy' : 'player';
+                let dur = 0;
+                if (difficulty === 'hard' && Math.random() > 0.8) dur = 0.5;
+                levelData.push({ beat: 0, realTime: currentTime, lane: lane, type: type, duration: dur, spawned: false });
+                lastNoteTime = currentTime;
+            }
+        }
+        levelData.push({ beat: 0, realTime: buffer.duration + 2, lane: 0, type: 'end', spawned: false });
+    }
+
+    function generateProceduralLevel(targetBpm, durationSeconds) {
+        levelData = [];
+        let density = 0.5; let holdChance = 0.1;
+        if (difficulty === 'hard') { density = 0.8; holdChance = 0.3; }
+        if (difficulty === 'easy') { density = 0.3; holdChance = 0; }
+
+        const beatDur = 60 / targetBpm;
+        const totalBeats = Math.floor(durationSeconds / beatDur);
+
+        for (let i = 4; i < totalBeats; i++) {
+            if (Math.random() < density) {
+                const lane = Math.floor(Math.random() * 4);
+                const time = i * beatDur;
+                let dur = 0;
+                if (Math.random() < holdChance) dur = beatDur;
+                const isPlayer = Math.random() > 0.5;
+                const type = isPlayer ? 'player' : 'enemy';
+                
+                levelData.push({ beat: i, realTime: time, lane: lane, type: type, duration: dur, spawned: false });
+                if (type === 'enemy' && Math.random() > 0.3) {
+                     levelData.push({ beat: i+4, realTime: time + (beatDur*4), lane: lane, type: 'player', duration: dur, spawned: false });
+                }
+            }
+        }
+        levelData.push({ beat: totalBeats, realTime: durationSeconds, lane: 0, type: 'end', spawned: false });
+        SCROLL_SPEED = (targetBpm / 120) * 450;
+    }
+
+    function generateLevel(week, diff) {
+        levelData = [];
+        let density = 0.5; let speedMult = 1.0; let holdChance = 0;
+        if (diff === 'easy') { density = 0.3; speedMult = 0.8; holdChance = 0; }
+        if (diff === 'normal') { density = 0.5; speedMult = 1.0; holdChance = 0.1; }
+        if (diff === 'hard') { density = 0.8; speedMult = 1.3; holdChance = 0.3; }
+
+        if (week === 1) bpm = 110;
+        else if (week === 2) { bpm = 140; density += 0.1; }
+        else if (week === 3) { bpm = 160; density += 0.15; }
+        else if (week === 4) { bpm = 185; density += 0.2; speedMult *= 1.1; }
+
+        SCROLL_SPEED = 450 * speedMult;
+        const totalBeats = (week === 4) ? 96 * 4 : 64 * 4; 
+        
+        for (let i = 4; i < totalBeats; i++) {
+            const isEnemyTurn = (i % 8) < 4;
+            if (isEnemyTurn && Math.random() < density) {
+                const lane = Math.floor(Math.random() * 4);
+                const time = i * (60/bpm);
+                const playerTime = (i+4) * (60/bpm);
+                let duration = 0;
+                if (Math.random() < holdChance) duration = (60/bpm) * (Math.random() > 0.5 ? 2 : 1);
+                
+                levelData.push({ beat: i, realTime: time, lane: lane, type: 'enemy', duration: duration, spawned: false });
+                levelData.push({ beat: i+4, realTime: playerTime, lane: lane, type: 'player', duration: duration, spawned: false });
+            }
+        }
+        levelData.push({ beat: totalBeats + 4, realTime: (totalBeats+4)*(60/bpm), lane: 0, type: 'end', spawned: false });
+    }
+
+    // --- GAME LOOP ---
+    function scheduleBeat() {
+        if(!isPlaying || isPaused || currentWeek === 'custom' || currentWeek === 'youtube') return;
+        const secondsPerBeat = 60.0 / bpm;
+        while (nextNoteTime < audioCtx.currentTime + scheduleAheadTime) {
+            const pattern = patterns[currentWeek] || patterns[1];
+            const beatIndex = beatCount % pattern.length;
+            const soundId = pattern[beatIndex];
+            if (soundId === 1) { playSound('kick'); bumpSpeakers(); }
+            else if (soundId === 2) { playSound('snare'); bumpSpeakers(); }
+            else if (soundId === 3) { playSound('hihat'); }
+            else if (soundId === 4) { playSound('crash'); bumpSpeakers(); }
+            nextNoteTime += secondsPerBeat;
+            beatCount++;
+        }
+        setTimeout(scheduleBeat, 25);
+    }
+
+    function update() {
+        if (!isPlaying || isPaused) return;
+
+        let songTime = 0;
+        if (currentWeek === 'youtube') {
+            if (ytPlayer && ytPlayer.getCurrentTime) songTime = ytPlayer.getCurrentTime();
+        } else {
+            songTime = audioCtx.currentTime - pauseOffset - songStart;
+        }
+
+        if ((currentWeek === 'custom' || currentWeek === 'youtube')) {
+            const beatDur = 60 / bpm;
+            if (Math.floor(songTime / beatDur) > beatCount) {
+                bumpSpeakers(); beatCount = Math.floor(songTime / beatDur);
+            }
+        }
+
+        const timeToTravel = (HIT_Y + 100) / SCROLL_SPEED + 1.5; 
+        const notesToSpawn = levelData.filter(n => !n.spawned && n.type !== 'end' && n.realTime <= songTime + timeToTravel);
+        notesToSpawn.forEach(n => { n.spawned = true; createNoteElement(n); });
+
+        notesInPlay.forEach((noteObj, index) => {
+            const targetTime = noteObj.data.realTime;
+            const timeDiff = targetTime - songTime;
+            let yPos = HIT_Y + (timeDiff * SCROLL_SPEED);
+            
+            noteObj.el.style.top = `${yPos}px`;
+            
+            // Enemy
+            if (noteObj.data.type === 'enemy') {
+                if (timeDiff <= 0 && !noteObj.hit) {
+                    noteObj.hit = true;
+                    playEnemyHit(noteObj.data.lane);
+                    createHitSplash(noteObj.data.lane, true);
+                    if (noteObj.data.duration > 0) noteObj.el.querySelector('.note-head').style.opacity = 0;
+                    else noteObj.el.style.opacity = 0; 
+                }
+                if (noteObj.hit && noteObj.data.duration > 0) {
+                     if (songTime < noteObj.data.realTime + noteObj.data.duration) {
+                         enemyChar.classList.add(['sing-left', 'sing-down', 'sing-up', 'sing-right'][noteObj.data.lane]);
+                     } else {
+                         noteObj.el.style.display = 'none'; 
+                     }
+                }
+            }
+            // Player
+            if (noteObj.data.type === 'player') {
+                if (!noteObj.hit && timeDiff < -0.15) { 
+                    noteObj.hit = true; handleMiss();
+                    noteObj.el.style.opacity = 0.5; noteObj.el.style.filter = "grayscale(100%)";
+                }
+                if (noteObj.hit && noteObj.data.duration > 0) {
+                    const endTime = noteObj.data.realTime + noteObj.data.duration;
+                    if (songTime < endTime) {
+                        if (keysPressed[noteObj.data.lane]) {
+                            score += 1; health = Math.min(100, health + 0.05);
+                            playerChar.classList.add(['sing-left', 'sing-down', 'sing-up', 'sing-right'][noteObj.data.lane]);
+                        } else {
+                            health -= 0.2; noteObj.el.style.opacity = 0.5; 
+                        }
+                    } else {
+                        noteObj.el.style.display = 'none';
+                    }
+                }
+            }
+
+            const tailOffset = (noteObj.data.duration || 0) * SCROLL_SPEED;
+            if (yPos + tailOffset < -50) {
+                 if(noteObj.el.parentNode) noteObj.el.remove();
+                 notesInPlay.splice(index, 1);
+            }
+        });
+
+        const lastNote = levelData[levelData.length-1];
+        if (lastNote && lastNote.type === 'end' && lastNote.realTime < songTime) { handleWin(); return; }
+
+        requestAnimationFrame(update);
+    }
+
+    function createNoteElement(noteData) {
+        const el = document.createElement('div');
+        const laneNames = ['left', 'down', 'up', 'right'];
+        el.className = `note note-${laneNames[noteData.lane]}`;
+        
+        if (noteData.duration > 0) {
+            const tail = document.createElement('div');
+            tail.className = 'note-tail';
+            tail.style.height = (noteData.duration * SCROLL_SPEED) + 'px';
+            el.appendChild(tail);
+        }
+        const arrowGraphic = document.createElement('div');
+        arrowGraphic.className = 'note-head arrow-graphic'; 
+        el.appendChild(arrowGraphic); 
+        
+        const container = noteData.type === 'player' ? document.getElementById('player-strums') : document.getElementById('enemy-strums');
+        el.style.left = (container.children[noteData.lane].firstElementChild.getBoundingClientRect().left) + 'px';
+        noteLayer.appendChild(el);
+        notesInPlay.push({ data: noteData, el: el, hit: false });
+    }
+
+    // --- INPUT ---
+    window.addEventListener('keydown', (e) => {
+        if(e.key === 'Escape') { togglePause(); return; }
+        if (!isPlaying || isPaused) return;
+        const lane = keyMap[e.key];
+        if (lane === undefined) return;
+        
+        keysPressed[lane] = true;
+        laneEls[lane].classList.add('pressed');
+
+        let audioTime = 0;
+        if (currentWeek === 'youtube') audioTime = ytPlayer ? ytPlayer.getCurrentTime() : 0;
+        else audioTime = audioCtx.currentTime - pauseOffset - songStart;
+        
+        const hittableNotes = notesInPlay.filter(n => n.data.type === 'player' && n.data.lane === lane && !n.hit);
+        if (hittableNotes.length > 0) {
+            hittableNotes.sort((a, b) => Math.abs(a.data.realTime - audioTime) - Math.abs(b.data.realTime - audioTime));
+            const closestNote = hittableNotes[0];
+            const diff = (closestNote.data.realTime - audioTime) * 1000;
+
+            if (Math.abs(diff) < 150) {
+                closestNote.hit = true;
+                let rating = 'shit';
+                if (Math.abs(diff) < 30) rating = 'sick';
+                else if (Math.abs(diff) < 70) rating = 'good';
+                else if (Math.abs(diff) < 120) rating = 'bad';
+                handleHit(rating);
+                playPlayerSing(lane);
+                if (!closestNote.data.duration || closestNote.data.duration <= 0) { closestNote.el.remove(); }
+                else { closestNote.el.style.opacity = 0.8; }
+            }
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        const lane = keyMap[e.key];
+        if (lane !== undefined) {
+            keysPressed[lane] = false;
+            laneEls[lane].classList.remove('pressed');
+            setTimeout(() => playerChar.className = 'character', 100);
+        }
+    });
+
+    // --- FX ---
+    function playSound(type) {
+        if(!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+
+        if (type === 'kick') {
+            osc.frequency.setValueAtTime(150, now); osc.frequency.exponentialRampToValueAtTime(0.01, now + 0.5);
+            gain.gain.setValueAtTime(1, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+            osc.start(now); osc.stop(now + 0.5);
+        } else if (type === 'snare') {
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(100, now);
+            gain.gain.setValueAtTime(0.5, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+            osc.start(now); osc.stop(now + 0.2);
+        } else if (type === 'hihat') {
+            const bufSz = audioCtx.sampleRate * 0.05; const buf = audioCtx.createBuffer(1, bufSz, audioCtx.sampleRate);
+            const d = buf.getChannelData(0); for(let i=0; i<bufSz; i++) d[i] = Math.random() * 2 - 1;
+            const src = audioCtx.createBufferSource(); src.buffer = buf;
+            const f = audioCtx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1000;
+            const g = audioCtx.createGain(); g.gain.setValueAtTime(0.3, now); g.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+            src.connect(f); f.connect(g); g.connect(audioCtx.destination); src.start(now);
+        } else if (type === 'crash') {
+            const bufSz = audioCtx.sampleRate * 1.0; const buf = audioCtx.createBuffer(1, bufSz, audioCtx.sampleRate);
+            const d = buf.getChannelData(0); for(let i=0; i<bufSz; i++) d[i] = Math.random() * 2 - 1;
+            const src = audioCtx.createBufferSource(); src.buffer = buf;
+            const f = audioCtx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 800;
+            const g = audioCtx.createGain(); g.gain.setValueAtTime(0.5, now); g.gain.exponentialRampToValueAtTime(0.01, now + 1.0);
+            src.connect(f); f.connect(g); g.connect(audioCtx.destination); src.start(now);
+        } else if (type === 'voice_player') {
+            osc.type = 'sawtooth'; const pitches = [440, 523, 659, 783]; 
+            osc.frequency.setValueAtTime(pitches[Math.floor(Math.random()*4)], now);
+            gain.gain.setValueAtTime(0.2, now); gain.gain.linearRampToValueAtTime(0, now+0.1);
+            osc.start(now); osc.stop(now+0.1);
+        } else if (type === 'voice_enemy') {
+            osc.type = 'square'; const pitches = [220, 261, 329, 392];
+            osc.frequency.setValueAtTime(pitches[Math.floor(Math.random()*4)], now);
+            gain.gain.setValueAtTime(0.2, now); gain.gain.linearRampToValueAtTime(0, now+0.1);
+            osc.start(now); osc.stop(now+0.1);
+        } else if (type === 'fail') {
+             osc.type = 'sawtooth'; osc.frequency.setValueAtTime(100, now); osc.frequency.linearRampToValueAtTime(50, now+0.5);
+             gain.gain.setValueAtTime(0.5, now); gain.gain.linearRampToValueAtTime(0, now+0.5);
+             osc.start(now); osc.stop(now+0.5);
+        }
+    }
+
+    function handleWin() {
+        isPlaying = false;
+        if(customSource) { try{customSource.stop();}catch(e){} }
+        document.getElementById('final-score').innerText = "Score: " + score;
+        const btn = document.getElementById('next-week-btn');
+        if (currentWeek === 'custom' || currentWeek === 'youtube') {
+            btn.innerText = "MENU"; btn.onclick = showMainMenu;
+        } else if (currentWeek >= 4) {
+             btn.innerText = "ALL WEEKS CLEARED"; btn.onclick = showMainMenu;
+        } else {
+             btn.innerText = "NEXT WEEK"; btn.onclick = nextWeek;
+        }
+        document.getElementById('win-screen').classList.remove('hidden');
+    }
+
+    function handleGameOver() {
+        isPlaying = false;
+        if(customSource) { try{customSource.stop();}catch(e){} }
+        if(ytPlayer) { try{ytPlayer.stopVideo();}catch(e){} }
+        playSound('fail'); playerChar.classList.add('dead');
+        document.getElementById('game-over-screen').classList.remove('hidden');
+    }
+
+    function handleHit(rating) {
+        combo++;
+        let hBonus = 0; let sBonus = 0;
+        if (rating === 'sick') { sBonus = 350; hBonus = 4; showPopup("SICK!!"); }
+        else if (rating === 'good') { sBonus = 200; hBonus = 2; showPopup("GOOD"); }
+        else if (rating === 'bad') { sBonus = 100; hBonus = 0.5; showPopup("BAD"); }
+        else { sBonus = 50; hBonus = -2; showPopup("SHIT"); }
+        score += sBonus; health = Math.min(100, health + hBonus);
+        updateHUD();
+    }
+
+    function handleMiss() {
+        combo = 0; misses++; score -= 100; health -= 10;
+        showPopup("MISS"); updateHUD();
+        if (health <= 0) handleGameOver();
+    }
+
+    function updateHUD() {
+        scoreText.innerText = `Score: ${score} | Misses: ${misses} | Combo: ${combo}`;
+        const enemyPercent = 100 - health;
+        healthBar.style.background = `linear-gradient(90deg, ${currentWeek===4?'#f0f0f0':'#a58cc7'} ${enemyPercent}%, var(--p-hair) ${enemyPercent}%)`;
+        const barWidth = 600;
+        const iconPos = (enemyPercent / 100) * barWidth;
+        document.getElementById('icon-p2').style.left = `${iconPos - 40}px`;
+        document.getElementById('icon-p1').style.left = `${iconPos - 10}px`;
+    }
+
+    function showPopup(text) {
+        const popup = document.createElement('div');
+        popup.className = 'rating-popup'; popup.innerText = text;
+        if(text === "SICK!!") popup.style.color = "#00ffff";
+        if(text === "GOOD") popup.style.color = "#00ff00";
+        if(text === "BAD") popup.style.color = "#ffff00";
+        if(text === "MISS") popup.style.color = "#ff0000";
+        feedbackZone.appendChild(popup);
+        setTimeout(() => popup.remove(), 500);
+    }
+
+    function playPlayerSing(lane) {
+        playerChar.className = 'character'; 
+        const poses = ['sing-left', 'sing-down', 'sing-up', 'sing-right'];
+        playerChar.classList.add(poses[lane]);
+        playSound('voice_player');
+    }
+    
+    function playEnemyHit(lane) {
+        enemyChar.className = 'character';
+        const poses = ['sing-left', 'sing-down', 'sing-up', 'sing-right'];
+        enemyChar.classList.add(poses[lane]);
+        playSound('voice_enemy');
+        setTimeout(() => enemyChar.className = 'character', 200);
+    }
+    
+    function bumpSpeakers() {
+        speakers.forEach(s => {
+            s.classList.add('bump');
+            setTimeout(() => s.classList.remove('bump'), 100);
+        });
+        if(beatCount % 4 === 0) {
+            gameContainer.style.transform = "scale(1.02)";
+            setTimeout(() => gameContainer.style.transform = "scale(1)", 100);
+        }
+    }
+    
+    function createHitSplash(lane, isEnemy) {
+        const container = isEnemy ? document.getElementById('enemy-strums') : document.getElementById('player-strums');
+        const arrowBox = container.children[lane].firstElementChild;
+        arrowBox.classList.remove('confirm');
+        void arrowBox.offsetWidth; 
+        arrowBox.classList.add('confirm');
+    }
+</script>
+</body>
+</html>
